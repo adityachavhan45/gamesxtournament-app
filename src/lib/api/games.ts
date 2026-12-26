@@ -12,8 +12,8 @@ export async function getById(id: string): Promise<Game | null> {
   return r?.game ?? null;
 }
 
-/** Upcoming + live tournaments per game. */
+/** Upcoming + live app tournaments per game. */
 export async function tournamentCounts(): Promise<Record<string, number>> {
-  const { counts } = await api<{ counts: Record<string, number> }>("/games/counts");
+  const { counts } = await api<{ counts: Record<string, number> }>("/app/games/counts");
   return counts;
 }

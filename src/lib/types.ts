@@ -186,16 +186,40 @@ export interface Withdrawal {
 }
 
 /** Player wallet (whole rupees). `available` = balance − pending withdrawals. */
+/** A QR image to pay to, for one fixed amount. */
+export interface PaymentQr {
+  id: string;
+  amount: number;
+  image: string;
+  accountName: string;
+  /** May be empty. */
+  upiId: string;
+}
+
+/** A direct UPI payment sent for checking. */
+export interface UpiDeposit {
+  id: string;
+  amount: number;
+  utr: string;
+  status: "pending" | "approved" | "rejected";
+  adminNote?: string;
+  createdAt: string;
+}
+
 export interface WalletSummary {
   balance: number;
   pendingWithdrawal: number;
   available: number;
   transactions: Transaction[];
   withdrawals: Withdrawal[];
+  upiDeposits: UpiDeposit[];
 }
 
 export interface WalletLimits {
-  paymentsEnabled: boolean;
+  /** Our UPI ID for direct payments; null when that is off. */
+  upi: { id: string; name: string } | null;
+  /** Our active payment QRs, one fixed amount each. */
+  qrs: PaymentQr[];
   minDeposit: number;
   maxDeposit: number;
   minWithdrawal: number;

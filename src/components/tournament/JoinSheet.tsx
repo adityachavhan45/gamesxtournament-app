@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { Controller, useForm } from "react-hook-form";
@@ -8,8 +8,7 @@ import { tournamentsApi, walletApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatINR, formatIST, teamSizeLabel } from "@/lib/format";
 import { joinSchema, type JoinFormValues } from "@/lib/validation";
-import type { JoinInput, Registration, Tournament } from "@/lib/types";
-import { useAddMoney } from "@/hooks/useAddMoney";
+import type { JoinInput, PaymentQr, Registration, Tournament } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
 import { colors, radius } from "@/theme";
 import { Button } from "@/components/ui/Button";
@@ -18,6 +17,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { Txt } from "@/components/ui/Txt";
+import { QrAmounts, UpiPay } from "@/components/wallet/UpiPay";
 import { useGameLabel } from "./GameBadge";
 
 type Step = "details" | "payment" | "success";
@@ -68,11 +68,13 @@ function JoinForm({ tournament, initial, onNext }: { tournament: Tournament; ini
 }
 
 /** Confirm step: entry fee is paid from the wallet. Shows the balance and offers "Add money" when it's short. */
-function PaymentStep({ tournament, entry, onPay, onBack, onTopUp, walletKey }: { tournament: Tournament; entry: JoinInput; onPay: () => Promise<void>; onBack: () => void; onTopUp: (amount: number) => void; walletKey: number }) {
+function PaymentStep({ tournament, entry, onPay, onBack }: { tournament: Tournament; entry: JoinInput; onPay: () => Promise<void>; onBack: () => void }) {
   const [paying, setPaying] = useState(false);
+  const [upiAmount, setUpiAmount] = useState<number | null>(null);
+  const [qr, setQr] = useState<PaymentQr | null>(null);
   const free = tournament.entryFee === 0;
   const { fullName } = useGameLabel(tournament.game);
-  const wallet = useApi(() => walletApi.get(), `join-wallet:${walletKey}`);
+  const wallet = useApi(() => walletApi.get(), "join-wallet");
   const balance = wallet.data?.wallet.balance ?? 0;
   const limits = wallet.data?.limits;
   const shortfall = free ? 0 : Math.max(0, tournament.entryFee - balance);
@@ -87,6 +89,34 @@ function PaymentStep({ tournament, entry, onPay, onBack, onTopUp, walletKey }: {
     }
   }
 
+  if (qr)
+    return (
+      <UpiPay
+        upi={{ id: qr.upiId, name: qr.accountName }}
+        amount={qr.amount}
+        qr={qr}
+        onBack={() => setQr(null)}
+        onSent={(s) => {
+          wallet.setData(() => s);
+          setQr(null);
+        }}
+      />
+    );
+
+  if (limits?.upi && upiAmount)
+    return (
+      <UpiPay
+        upi={limits.upi}
+        amount={upiAmount}
+        onBack={() => setUpiAmount(null)}
+        onSent={(s) => {
+          wallet.setData(() => s);
+          setUpiAmount(null);
+        }}
+      />
+    );
+
+  const checking = wallet.data?.wallet.upiDeposits.filter((d) => d.status === "pending").reduce((sum, d) => sum + d.amount, 0) ?? 0;
   const rows: [string, string][] = [
     ["Tournament", tournament.title],
     ["Game / Format", `${fullName} · ${teamSizeLabel(tournament.teamSize)}`],
@@ -141,9 +171,11 @@ function PaymentStep({ tournament, entry, onPay, onBack, onTopUp, walletKey }: {
                   <Txt size={14} color="warning">
                     You need {formatINR(shortfall)} more.
                   </Txt>
-                  <Button size="sm" icon={<Plus size={16} color={colors.primaryFg} />} disabled={!limits?.paymentsEnabled} onPress={() => onTopUp(topUp)}>
-                    {`Add ${formatINR(topUp)}`}
-                  </Button>
+                  {limits?.upi ? (
+                    <Button size="sm" icon={<Plus size={16} color={colors.primaryFg} />} onPress={() => setUpiAmount(topUp)}>
+                      {`Add ${formatINR(topUp)}`}
+                    </Button>
+                  ) : null}
                 </View>
               ) : (
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -155,7 +187,20 @@ function PaymentStep({ tournament, entry, onPay, onBack, onTopUp, walletKey }: {
                   </Txt>
                 </View>
               )}
-              {shortfall > 0 && limits && !limits.paymentsEnabled ? (
+              {shortfall > 0 && limits?.qrs.length ? (
+                <View style={{ gap: 8 }}>
+                  <Txt size={12} color="muted">
+                    Add money by QR:
+                  </Txt>
+                  <QrAmounts qrs={limits.qrs} onPick={setQr} />
+                </View>
+              ) : null}
+              {shortfall > 0 && checking > 0 ? (
+                <Txt size={12} color="muted">
+                  {formatINR(checking)} is being checked. You can join once it is added to your wallet.
+                </Txt>
+              ) : null}
+              {shortfall > 0 && limits && !limits.upi && !limits.qrs.length ? (
                 <Txt size={12} color="muted">
                   Adding money is not available right now.
                 </Txt>
@@ -189,11 +234,6 @@ export function JoinSheet({ open, onClose, tournament, onJoined }: { open: boole
   const toast = useToast();
   const [step, setStep] = useState<Step>("details");
   const [entry, setEntry] = useState<JoinInput | null>(null);
-  // The sheet is hidden while Razorpay is open, then comes back on the payment step.
-  const [toppingUp, setToppingUp] = useState(false);
-  const toppingUpRef = useRef(false);
-  const [walletKey, setWalletKey] = useState(0);
-  const { addMoney } = useAddMoney();
 
   const count = tournament.teamSize;
   const uid = user?.gameIds[tournament.game];
@@ -203,21 +243,11 @@ export function JoinSheet({ open, onClose, tournament, onJoined }: { open: boole
   };
 
   function close() {
-    if (toppingUpRef.current) return;
     onClose();
     setTimeout(() => {
       setStep("details");
       setEntry(null);
     }, 300);
-  }
-
-  async function topUp(amount: number) {
-    toppingUpRef.current = true;
-    setToppingUp(true);
-    await addMoney(amount);
-    toppingUpRef.current = false;
-    setToppingUp(false);
-    setWalletKey((k) => k + 1);
   }
 
   async function pay() {
@@ -235,7 +265,7 @@ export function JoinSheet({ open, onClose, tournament, onJoined }: { open: boole
   const titles: Record<Step, string> = { details: "Join tournament", payment: "Confirm & pay", success: "Registration confirmed" };
 
   return (
-    <Sheet open={open && !toppingUp} onClose={close} title={titles[step]} description={step !== "success" ? tournament.title : undefined}>
+    <Sheet open={open} onClose={close} title={titles[step]} description={step !== "success" ? tournament.title : undefined}>
       {step === "details" ? (
         <JoinForm
           tournament={tournament}
@@ -246,7 +276,7 @@ export function JoinSheet({ open, onClose, tournament, onJoined }: { open: boole
           }}
         />
       ) : null}
-      {step === "payment" && entry ? <PaymentStep tournament={tournament} entry={entry} onPay={pay} onBack={() => setStep("details")} onTopUp={topUp} walletKey={walletKey} /> : null}
+      {step === "payment" && entry ? <PaymentStep tournament={tournament} entry={entry} onPay={pay} onBack={() => setStep("details")} /> : null}
       {step === "success" ? (
         <View style={{ alignItems: "center", gap: 12, paddingVertical: 16 }}>
           <PartyPopper size={48} color={colors.success} />

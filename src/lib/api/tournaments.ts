@@ -1,19 +1,19 @@
 import { ApiError, api, orNull, query, seg } from "./http";
 import type { JoinInput, PublicStats, Registration, Result, Tournament, TournamentFilters } from "../types";
 
-/** Tournaments, results, stats and registrations from the backend. Joining pays the entry fee from the wallet. */
+/** The app has its own tournaments (Admin > Mobile app); the website's never show here. Tournaments, results, stats and registrations from the backend. Joining pays the entry fee from the wallet. */
 export async function list(filters: TournamentFilters = {}): Promise<Tournament[]> {
-  const { tournaments } = await api<{ tournaments: Tournament[] }>(`/tournaments${query({ ...filters })}`);
+  const { tournaments } = await api<{ tournaments: Tournament[] }>(`/app/tournaments${query({ ...filters })}`);
   return tournaments;
 }
 
 export async function getById(id: string): Promise<Tournament | null> {
-  const r = await orNull(api<{ tournament: Tournament }>(`/tournaments/${seg(id)}`));
+  const r = await orNull(api<{ tournament: Tournament }>(`/app/tournaments/${seg(id)}`));
   return r ? r.tournament : null;
 }
 
 export async function getRegisteredTeams(id: string): Promise<Pick<Registration, "id" | "teamName" | "players">[]> {
-  const { teams } = await api<{ teams: Pick<Registration, "id" | "teamName" | "players">[] }>(`/tournaments/${seg(id)}/teams`);
+  const { teams } = await api<{ teams: Pick<Registration, "id" | "teamName" | "players">[] }>(`/app/tournaments/${seg(id)}/teams`);
   return teams;
 }
 
@@ -25,7 +25,7 @@ export interface MyTournamentEntry {
 
 export async function myRegistration(id: string): Promise<MyTournamentEntry | null> {
   try {
-    const r = await api<{ registration: Registration | null; room: MyTournamentEntry["room"] }>(`/tournaments/${seg(id)}/my-registration`);
+    const r = await api<{ registration: Registration | null; room: MyTournamentEntry["room"] }>(`/app/tournaments/${seg(id)}/my-registration`);
     return r.registration ? { registration: r.registration, room: r.room } : null;
   } catch (e) {
     if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return null;
@@ -35,11 +35,11 @@ export async function myRegistration(id: string): Promise<MyTournamentEntry | nu
 
 /** Joins and pays the entry fee from the wallet. Returns the new registration and wallet balance. */
 export async function join(id: string, input: JoinInput): Promise<{ registration: Registration; balance: number }> {
-  return api<{ registration: Registration; balance: number }>(`/tournaments/${seg(id)}/join`, { method: "POST", json: input });
+  return api<{ registration: Registration; balance: number }>(`/app/tournaments/${seg(id)}/join`, { method: "POST", json: input });
 }
 
 export async function getResults(id: string): Promise<Result[]> {
-  const r = await orNull(api<{ results: Result[] }>(`/tournaments/${seg(id)}/results`));
+  const r = await orNull(api<{ results: Result[] }>(`/app/tournaments/${seg(id)}/results`));
   return r?.results ?? [];
 }
 
@@ -50,6 +50,6 @@ export async function getLiveSnapshot(id: string): Promise<{ tournament: Tournam
 }
 
 export async function publicStats(): Promise<PublicStats> {
-  const { stats } = await api<{ stats: PublicStats }>("/tournaments/stats");
+  const { stats } = await api<{ stats: PublicStats }>("/app/tournaments/stats");
   return stats;
 }

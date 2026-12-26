@@ -11,7 +11,6 @@ import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { InterTight_600SemiBold } from "@expo-google-fonts/inter-tight/600SemiBold";
 import { InterTight_700Bold } from "@expo-google-fonts/inter-tight/700Bold";
 import { AuthProvider } from "@/lib/auth";
-import { CheckoutProvider } from "@/lib/razorpay";
 import { colors, fonts } from "@/theme";
 import { ToastProvider } from "@/components/ui/Toast";
 
@@ -36,23 +35,27 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <ToastProvider>
         <AuthProvider>
-          <CheckoutProvider>
-            <StatusBar style="light" />
-            <Stack
-              screenOptions={{
-                headerStyle: { backgroundColor: colors.bg },
-                headerTintColor: colors.fg,
-                headerTitleStyle: { fontFamily: fonts.display, fontSize: 17 },
-                headerShadowVisible: false,
-                headerBackButtonDisplayMode: "minimal",
-                contentStyle: { backgroundColor: colors.bg },
-              }}
-            >
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="login" options={{ title: "Log in", presentation: "modal" }} />
-              <Stack.Screen name="register" options={{ title: "Create account", presentation: "modal" }} />
-            </Stack>
-          </CheckoutProvider>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.bg },
+              headerTintColor: colors.fg,
+              headerTitleStyle: { fontFamily: fonts.display, fontSize: 17 },
+              headerShadowVisible: false,
+              headerBackButtonDisplayMode: "minimal",
+              contentStyle: { backgroundColor: colors.bg },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="login" options={{ title: "Log in", presentation: "modal" }} />
+            <Stack.Screen name="register" options={{ title: "Create account", presentation: "modal" }} />
+            {/* Titles while the page loads (or is not found); without them the header shows the route name, e.g. "tournaments/[id]". */}
+            <Stack.Screen name="tournaments/[id]" options={{ title: "Tournament" }} />
+            <Stack.Screen name="leaderboard/[id]" options={{ title: "Leaderboard" }} />
+            <Stack.Screen name="games/[id]" options={{ title: "Game" }} />
+            <Stack.Screen name="blog/[slug]" options={{ title: "Blog" }} />
+            <Stack.Screen name="news/[slug]" options={{ title: "News" }} />
+          </Stack>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

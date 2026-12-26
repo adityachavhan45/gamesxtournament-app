@@ -1,42 +1,25 @@
 import { api, seg } from "./http";
 import type { WalletLimits, WalletSummary, WithdrawalInput } from "../types";
 
-/** Player wallet on the backend (same wallet as the website). Amounts are whole rupees. */
+/** The player's mobile app wallet, separate from their website wallet. Amounts are whole rupees. */
 export interface WalletState {
   wallet: WalletSummary;
   limits: WalletLimits;
 }
 
-export interface DepositOrder {
-  order: { id: string; amount: number; currency: string };
-  keyId: string;
-  prefill: { name: string; email: string; contact: string };
-}
-
-export interface RazorpaySuccess {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}
-
 export async function get(): Promise<WalletState> {
-  return api<WalletState>("/wallet");
+  return api<WalletState>("/app/wallet");
 }
 
-/** Step 1 of "Add money": creates a Razorpay order on the backend. */
-export async function createDeposit(amount: number): Promise<DepositOrder> {
-  return api<DepositOrder>("/wallet/deposit/order", { method: "POST", json: { amount } });
-}
-
-/** Step 3: the backend checks Razorpay's signature and credits the wallet. */
-export async function verifyDeposit(paid: RazorpaySuccess): Promise<WalletState> {
-  return api<WalletState>("/wallet/deposit/verify", { method: "POST", json: paid });
+/** QR or direct UPI payment: credited after an admin has checked the UTR number. */
+export async function submitUpiDeposit(input: { amount: number; utr: string } | { qrId: string; utr: string }): Promise<WalletState> {
+  return api<WalletState>("/app/wallet/deposit/upi", { method: "POST", json: input });
 }
 
 export async function requestWithdrawal(input: WithdrawalInput): Promise<WalletState> {
-  return api<WalletState>("/wallet/withdrawals", { method: "POST", json: input });
+  return api<WalletState>("/app/wallet/withdrawals", { method: "POST", json: input });
 }
 
 export async function cancelWithdrawal(id: string): Promise<WalletState> {
-  return api<WalletState>(`/wallet/withdrawals/${seg(id)}/cancel`, { method: "POST" });
+  return api<WalletState>(`/app/wallet/withdrawals/${seg(id)}/cancel`, { method: "POST" });
 }

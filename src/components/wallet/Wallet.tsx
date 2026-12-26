@@ -3,11 +3,10 @@ import { View } from "react-native";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, Plus, Receipt, ShieldCheck, Wallet as WalletIcon } from "lucide-react-native";
+import { ArrowDownLeft, ArrowUpRight, Banknote, Plus, Receipt, ShieldCheck, Smartphone, Wallet as WalletIcon } from "lucide-react-native";
 import { userApi, walletApi, type WalletState } from "@/lib/api";
 import { formatINR, formatIST } from "@/lib/format";
-import type { WalletLimits, Withdrawal, WithdrawalInput } from "@/lib/types";
-import { useAddMoney } from "@/hooks/useAddMoney";
+import type { PaymentQr, UpiDeposit, WalletLimits, Withdrawal, WithdrawalInput } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
 import { alpha, colors, radius } from "@/theme";
 import { Badge } from "@/components/ui/Badge";
@@ -19,6 +18,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { Txt } from "@/components/ui/Txt";
+import { QrAmounts, UpiPay } from "./UpiPay";
 
 /* ---------------- Transactions ---------------- */
 
@@ -71,7 +71,9 @@ function amountSchema(limits: WalletLimits) {
   });
 }
 
-function AddMoneyForm({ limits, onPay, onClose }: { limits: WalletLimits; onPay: (amount: number) => void; onClose: () => void }) {
+function AddMoneyForm({ limits, onUpiSent, onClose }: { limits: WalletLimits; onUpiSent: (s: WalletState) => void; onClose: () => void }) {
+  const [upiAmount, setUpiAmount] = useState<number | null>(null);
+  const [qr, setQr] = useState<PaymentQr | null>(null);
   const schema = amountSchema(limits);
   const {
     control,
@@ -80,7 +82,11 @@ function AddMoneyForm({ limits, onPay, onClose }: { limits: WalletLimits; onPay:
     formState: { errors },
   } = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { amount: 100 } });
 
-  if (!limits.paymentsEnabled)
+  if (qr) return <UpiPay upi={{ id: qr.upiId, name: qr.accountName }} amount={qr.amount} qr={qr} onSent={onUpiSent} onBack={() => setQr(null)} />;
+
+  if (limits.upi && upiAmount) return <UpiPay upi={limits.upi} amount={upiAmount} onSent={onUpiSent} onBack={() => setUpiAmount(null)} />;
+
+  if (!limits.upi && !limits.qrs.length)
     return (
       <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: alpha(colors.warning, 0.4), backgroundColor: alpha(colors.warning, 0.1), paddingHorizontal: 12, paddingVertical: 10 }}>
         <Txt size={14} color="warning">
@@ -89,8 +95,30 @@ function AddMoneyForm({ limits, onPay, onClose }: { limits: WalletLimits; onPay:
       </View>
     );
 
+  const qrPart = limits.qrs.length ? (
+    <View style={{ gap: 12 }}>
+      <Txt weight="semibold">Choose an amount</Txt>
+      <QrAmounts qrs={limits.qrs} onPick={setQr} />
+      <Txt size={12} color="muted">
+        Pay by QR. Our team checks the payment before the money is added.
+      </Txt>
+    </View>
+  ) : null;
+
+  if (!limits.upi)
+    return (
+      <View style={{ gap: 16 }}>
+        {qrPart}
+        <Button variant="ghost" onPress={onClose} fullWidth>
+          Cancel
+        </Button>
+      </View>
+    );
+
   return (
     <View style={{ gap: 16 }}>
+      {qrPart}
+      {qrPart ? <Txt weight="semibold">Or enter another amount</Txt> : null}
       <Controller
         control={control}
         name="amount"
@@ -108,12 +136,12 @@ function AddMoneyForm({ limits, onPay, onClose }: { limits: WalletLimits; onPay:
       <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
         <ShieldCheck size={16} color={colors.success} />
         <Txt size={12} color="muted" style={{ flex: 1 }}>
-          Secure payment by Razorpay (UPI, cards, net banking, wallets). Money is added to your wallet as soon as the payment succeeds.
+          UPI payments are checked by our team before the money is added.
         </Txt>
       </View>
       <View style={{ gap: 8 }}>
-        <Button onPress={handleSubmit(({ amount }) => onPay(amount))} icon={<CreditCard size={16} color={colors.primaryFg} />} fullWidth>
-          Pay with Razorpay
+        <Button onPress={handleSubmit(({ amount }) => setUpiAmount(amount))} icon={<Smartphone size={16} color={colors.primaryFg} />} fullWidth>
+          Pay by UPI
         </Button>
         <Button variant="ghost" onPress={onClose} fullWidth>
           Cancel
@@ -280,8 +308,27 @@ function WithdrawalRow({ w, onCancel, first }: { w: Withdrawal; onCancel: (id: s
   );
 }
 
+const UPI_TONE = { pending: "warning", approved: "success", rejected: "danger" } as const;
+
+function UpiDepositRow({ d, first }: { d: UpiDeposit; first: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
+      <View style={{ flexShrink: 1 }}>
+        <Txt size={14} weight="medium">
+          {formatINR(d.amount)} <Txt size={14} color="muted">UTR {d.utr}</Txt>
+        </Txt>
+        <Txt size={12} color="muted">
+          {formatIST(d.createdAt)}
+          {d.adminNote ? ` · ${d.adminNote}` : ""}
+        </Txt>
+      </View>
+      <Badge tone={UPI_TONE[d.status]}>{d.status === "pending" ? "checking" : d.status}</Badge>
+    </View>
+  );
+}
+
 /**
- * Player wallet: balance, Add money (Razorpay), Withdraw, withdrawal requests and (optionally) history.
+ * Player wallet: balance, Add money (QR or direct UPI), Withdraw, withdrawal requests and (optionally) history.
  * Used on My Matches (history lives in its Transactions tab there) and on Profile.
  */
 export function WalletCard({ showHistory = true, refreshKey = 0, onChange }: { showHistory?: boolean; refreshKey?: number; onChange?: () => void }) {
@@ -289,18 +336,11 @@ export function WalletCard({ showHistory = true, refreshKey = 0, onChange }: { s
   const { data, initialLoading, setData, error } = useApi(() => walletApi.get(), `wallet:${refreshKey}`);
   const [sheet, setSheet] = useState<"add" | "withdraw" | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
-  const { addMoney, paying } = useAddMoney();
 
   function update(state: WalletState) {
     setData(() => state);
     setHistoryKey((k) => k + 1);
     onChange?.();
-  }
-
-  async function pay(amount: number) {
-    setSheet(null); // close the sheet first so Razorpay's window is on top
-    const state = await addMoney(amount);
-    if (state) update(state);
   }
 
   async function cancel(id: string) {
@@ -341,7 +381,7 @@ export function WalletCard({ showHistory = true, refreshKey = 0, onChange }: { s
                   ) : null}
                 </View>
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <Button icon={<Plus size={16} color={colors.primaryFg} />} loading={paying} onPress={() => setSheet("add")} style={{ flex: 1 }}>
+                  <Button icon={<Plus size={16} color={colors.primaryFg} />} onPress={() => setSheet("add")} style={{ flex: 1 }}>
                     Add money
                   </Button>
                   <Button variant="outline" icon={<Banknote size={16} color={colors.fg} />} onPress={() => setSheet("withdraw")} style={{ flex: 1 }}>
@@ -349,6 +389,19 @@ export function WalletCard({ showHistory = true, refreshKey = 0, onChange }: { s
                   </Button>
                 </View>
               </View>
+
+              {w.upiDeposits.length > 0 ? (
+                <View>
+                  <Txt size={14} weight="semibold" style={{ marginBottom: 8 }}>
+                    UPI payments
+                  </Txt>
+                  <View style={{ overflow: "hidden", borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border }}>
+                    {w.upiDeposits.slice(0, 5).map((x, i) => (
+                      <UpiDepositRow key={x.id} d={x} first={i === 0} />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
 
               {w.withdrawals.length > 0 ? (
                 <View>
@@ -377,8 +430,15 @@ export function WalletCard({ showHistory = true, refreshKey = 0, onChange }: { s
       </Card>
       {data ? (
         <>
-          <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title="Add money" description={`Between ${formatINR(data.limits.minDeposit)} and ${formatINR(data.limits.maxDeposit)}.`}>
-            {sheet === "add" ? <AddMoneyForm limits={data.limits} onPay={pay} onClose={() => setSheet(null)} /> : null}
+          <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title="Add money" description={data.limits.upi ? `Between ${formatINR(data.limits.minDeposit)} and ${formatINR(data.limits.maxDeposit)}.` : undefined}>
+            {sheet === "add" ? <AddMoneyForm
+                limits={data.limits}
+                onUpiSent={(s) => {
+                  update(s);
+                  setSheet(null);
+                }}
+                onClose={() => setSheet(null)}
+              /> : null}
           </Sheet>
           <Sheet open={sheet === "withdraw"} onClose={() => setSheet(null)} title="Withdraw money" description={`Minimum ${formatINR(data.limits.minWithdrawal)}.`}>
             {sheet === "withdraw" ? <WithdrawForm limits={data.limits} available={data.wallet.available} onRequested={update} onClose={() => setSheet(null)} /> : null}

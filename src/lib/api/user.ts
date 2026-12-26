@@ -11,7 +11,7 @@ export interface MyRegistration {
 }
 
 export async function myRegistrations(): Promise<MyRegistration[]> {
-  const { registrations } = await api<{ registrations: { registration: Registration; tournament: Tournament }[] }>("/me/registrations");
+  const { registrations } = await api<{ registrations: { registration: Registration; tournament: Tournament }[] }>("/app/me/registrations");
   const rows = await Promise.all(
     registrations.map(async ({ registration, tournament }) => {
       const done = tournament.status === "completed";
