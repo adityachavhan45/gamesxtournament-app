@@ -7,6 +7,7 @@ import { PLATFORM_LABEL, teamSizeLabel } from "@/lib/format";
 import { gameImage } from "@/lib/images";
 import { gamePath } from "@/lib/paths";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { useGames } from "@/hooks/useGames";
 import { alpha, colors, radius } from "@/theme";
 import { Badge } from "@/components/ui/Badge";
@@ -18,7 +19,7 @@ import { Txt } from "@/components/ui/Txt";
 
 export function GamesIndex({ refreshKey }: { refreshKey: number }) {
   const { activeGames, loading, error, retry } = useGames();
-  const counts = useApi(() => gamesApi.tournamentCounts(), `game-counts:${refreshKey}`);
+  const counts = useApi(() => gamesApi.tournamentCounts(), `game-counts:${refreshKey}`, { cacheKey: cacheKeys.gameCounts() });
 
   if (loading) return <SkeletonList count={3} height={260} gap={16} />;
   if (error)

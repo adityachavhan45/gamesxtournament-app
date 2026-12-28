@@ -5,6 +5,7 @@ import { tournamentsApi } from "@/lib/api";
 import { capitalize, teamSizeLabel } from "@/lib/format";
 import type { TournamentFilters, TournamentStatus } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { useGames } from "@/hooks/useGames";
 import { colors, radius } from "@/theme";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +13,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Select } from "@/components/ui/Field";
 import { Txt } from "@/components/ui/Txt";
 import { TournamentCard, TournamentListSkeleton } from "./TournamentCard";
+import { TournamentsByGame } from "./TournamentsByGame";
 
 const STATUSES: TournamentStatus[] = ["upcoming", "live", "completed", "cancelled"];
 type Param = "game" | "size" | "status" | "price" | "sort";
@@ -37,7 +39,7 @@ export function TournamentsExplorer({ refreshKey }: { refreshKey: number }) {
   const selected = games.find((g) => g.id === filters.game);
   const teamSizes = selected ? selected.teamSizes : [...new Set(games.flatMap((g) => g.teamSizes))].sort((a, b) => a - b);
 
-  const { data, initialLoading, loading } = useApi(() => tournamentsApi.list(filters), `${JSON.stringify(filters)}:${refreshKey}`);
+  const { data, initialLoading, loading } = useApi(() => tournamentsApi.list(filters), `${JSON.stringify(filters)}:${refreshKey}`, { cacheKey: cacheKeys.tournaments(filters) });
 
   function update(name: Param, value: string) {
     router.setParams({ [name]: value && !(name === "sort" && value === "start") ? value : undefined });
@@ -102,12 +104,15 @@ export function TournamentsExplorer({ refreshKey }: { refreshKey: number }) {
             ) : undefined
           }
         />
-      ) : (
+      ) : filters.game ? (
         <View style={{ gap: 16, opacity: loading ? 0.6 : 1 }}>
           {data.map((t) => (
             <TournamentCard key={t.id} tournament={t} />
           ))}
         </View>
+      ) : (
+        // All games: one section per game, the game added first on top.
+        <TournamentsByGame tournaments={data} style={{ opacity: loading ? 0.6 : 1 }} />
       )}
     </View>
   );

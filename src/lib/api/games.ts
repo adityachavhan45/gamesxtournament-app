@@ -1,9 +1,13 @@
 import { api, orNull, seg } from "./http";
+import { writeCache } from "./cache";
+import { cacheKeys } from "./cacheKeys";
 import type { Game } from "../types";
 
 /** Games shown to players (active only unless `includeInactive`), sorted by name. */
 export async function list(includeInactive = false): Promise<Game[]> {
   const { games } = await api<{ games: Game[] }>(`/games${includeInactive ? "?all=1" : ""}`);
+  // Opening a game from a list then shows it at once (its page still re-reads it).
+  writeCache(games.flatMap((g) => [[cacheKeys.game(g.slug || g.id), g] as const, [cacheKeys.game(g.id), g] as const]));
   return games;
 }
 

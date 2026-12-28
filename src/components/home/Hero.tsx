@@ -10,6 +10,7 @@ import { GAMES, tournamentPath } from "@/lib/paths";
 import { prizeHeadline } from "@/lib/prizes";
 import type { Tournament } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, UPCOMING_FILTERS } from "@/lib/api/cacheKeys";
 import { useGames } from "@/hooks/useGames";
 import { alpha, colors, radius } from "@/theme";
 import { PulseDot } from "@/components/ui/Badge";
@@ -204,7 +205,7 @@ function QuickFacts({ upcoming }: { upcoming: Tournament[] }) {
 
 export function Hero({ refreshKey }: { refreshKey: number }) {
   const { user } = useAuth();
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ status: "upcoming", sort: "start" }), `hero-next:${refreshKey}`);
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(UPCOMING_FILTERS), `hero-next:${refreshKey}`, { cacheKey: cacheKeys.tournaments(UPCOMING_FILTERS) });
   const upcoming = data ?? [];
   const next = upcoming[0];
 

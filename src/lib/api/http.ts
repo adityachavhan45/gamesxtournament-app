@@ -15,6 +15,23 @@ export class ApiError extends Error {
  * (`gx_player`); the phone's native networking stores it and sends it back like a browser does.
  */
 export async function api<T>(path: string, init: { method?: string; json?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
+  // Identical GETs running at the same time (e.g. two sections asking for the same list) share one request.
+  const shareable = init.json === undefined && (!init.method || init.method.toUpperCase() === "GET") && !init.headers;
+  if (!shareable) return send<T>(path, init);
+  const running = inflightGets.get(path);
+  if (running) return running as Promise<T>;
+  const request = send<T>(path, init);
+  inflightGets.set(path, request);
+  const clear = () => {
+    if (inflightGets.get(path) === request) inflightGets.delete(path);
+  };
+  request.then(clear, clear);
+  return request;
+}
+
+const inflightGets = new Map<string, Promise<unknown>>();
+
+async function send<T>(path: string, init: { method?: string; json?: unknown; headers?: Record<string, string> }): Promise<T> {
   const { json, headers, method } = init;
   let res: Response;
   try {

@@ -8,6 +8,7 @@ import { PLATFORM_LABEL, teamSizeLabel } from "@/lib/format";
 import { gameImage } from "@/lib/images";
 import type { Game } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, gameLiveFilters, gameUpcomingFilters } from "@/lib/api/cacheKeys";
 import { alpha, colors, radius } from "@/theme";
 import { TextLink } from "@/components/layout/Section";
 import { Badge } from "@/components/ui/Badge";
@@ -38,8 +39,8 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 }
 
 function UpcomingForGame({ game, refreshKey }: { game: Game; refreshKey: number }) {
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ game: game.id, status: "upcoming", sort: "start" }), `game-upcoming:${game.id}:${refreshKey}`);
-  const live = useApi(() => tournamentsApi.list({ game: game.id, status: "live" }), `game-live:${game.id}:${refreshKey}`);
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(gameUpcomingFilters(game.id)), `game-upcoming:${game.id}:${refreshKey}`, { cacheKey: cacheKeys.tournaments(gameUpcomingFilters(game.id)) });
+  const live = useApi(() => tournamentsApi.list(gameLiveFilters(game.id)), `game-live:${game.id}:${refreshKey}`, { cacheKey: cacheKeys.tournaments(gameLiveFilters(game.id)) });
   const items = [...(live.data ?? []), ...(data ?? [])].slice(0, 6);
   return (
     <View style={{ marginTop: 36 }}>
@@ -70,7 +71,7 @@ export function GameDetail({ id }: { id: string }) {
   const [heroH, setHeroH] = useState(0);
   const [aboutY, setAboutY] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const api = useApi(() => gamesApi.getById(id), `game:${id}`);
+  const api = useApi(() => gamesApi.getById(id), `game:${id}`, { cacheKey: cacheKeys.game(id) });
   const { error, refetch, data: game } = api;
 
   if (api.initialLoading)

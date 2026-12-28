@@ -8,6 +8,7 @@ import { userApi, walletApi, type WalletState } from "@/lib/api";
 import { formatINR, formatIST } from "@/lib/format";
 import type { PaymentQr, UpiDeposit, WalletLimits, Withdrawal, WithdrawalInput } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
+import { useAuth } from "@/lib/auth";
 import { alpha, colors, radius } from "@/theme";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -333,7 +334,8 @@ function UpiDepositRow({ d, first }: { d: UpiDeposit; first: boolean }) {
  */
 export function WalletCard({ showHistory = true, refreshKey = 0, onChange }: { showHistory?: boolean; refreshKey?: number; onChange?: () => void }) {
   const toast = useToast();
-  const { data, initialLoading, setData, error } = useApi(() => walletApi.get(), `wallet:${refreshKey}`);
+  const { user } = useAuth();
+  const { data, initialLoading, setData, error } = useApi(() => walletApi.get(), `wallet:${refreshKey}`, { cacheKey: user ? `wallet:${user.id}` : undefined });
   const [sheet, setSheet] = useState<"add" | "withdraw" | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
 

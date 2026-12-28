@@ -7,6 +7,7 @@ import { formatNumber, PLATFORM_LABEL } from "@/lib/format";
 import { gameImage, IMAGES } from "@/lib/images";
 import { gamePath, GAMES } from "@/lib/paths";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys, LIVE_FILTERS, UPCOMING_FILTERS } from "@/lib/api/cacheKeys";
 import { useGames } from "@/hooks/useGames";
 import { alpha, colors, radius } from "@/theme";
 import { Accordion } from "@/components/ui/Accordion";
@@ -16,6 +17,9 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Txt } from "@/components/ui/Txt";
 import { PostCard, PostCardSkeleton } from "@/components/blog/PostCard";
 import { TournamentCard, TournamentCardSkeleton, TournamentListSkeleton } from "@/components/tournament/TournamentCard";
+import { groupByGame, TournamentsByGame } from "@/components/tournament/TournamentsByGame";
+import { useGameLabel } from "@/components/tournament/GameBadge";
+import type { Tournament } from "@/lib/types";
 
 const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -26,7 +30,7 @@ function compactINR(n: number) {
 }
 
 export function StatsStrip({ refreshKey }: { refreshKey: number }) {
-  const { data } = useApi(() => tournamentsApi.publicStats(), `public-stats:${refreshKey}`);
+  const { data } = useApi(() => tournamentsApi.publicStats(), `public-stats:${refreshKey}`, { cacheKey: cacheKeys.stats() });
   // Real numbers only, and only once they're big enough to mean something (same rule as the website).
   const items = data
     ? [
@@ -63,9 +67,11 @@ export function StatsStrip({ refreshKey }: { refreshKey: number }) {
   );
 }
 
+/** Upcoming tournaments: one swipeable row per game (the game added first on top). */
 export function UpcomingCarousel({ refreshKey }: { refreshKey: number }) {
   const { width } = useWindowDimensions();
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ status: "upcoming", sort: "start" }), `upcoming:${refreshKey}`);
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(UPCOMING_FILTERS), `upcoming:${refreshKey}`, { cacheKey: cacheKeys.tournaments(UPCOMING_FILTERS) });
+  const { games } = useGames();
   const cardW = Math.round((width - 32) * 0.88);
 
   if (initialLoading)
@@ -75,42 +81,61 @@ export function UpcomingCarousel({ refreshKey }: { refreshKey: number }) {
       </View>
     );
   if (!data?.length) return <EmptyState icon={<CalendarClock size={24} color={colors.muted} />} title="No upcoming tournaments" description="New lobbies are added every day. Check back soon." />;
-  if (data.length === 1) return <TournamentCard tournament={data[0]} />;
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={cardW + 12}
-      decelerationRate="fast"
-      accessibilityLabel="Upcoming tournaments"
-      style={{ marginHorizontal: -16 }}
-      contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}
-    >
-      {data.map((t) => (
-        <TournamentCard key={t.id} tournament={t} style={{ width: cardW }} />
-      ))}
-    </ScrollView>
-  );
-}
-
-export function LiveNow({ refreshKey }: { refreshKey: number }) {
-  const { data, initialLoading } = useApi(() => tournamentsApi.list({ status: "live" }), `live:${refreshKey}`);
-  if (initialLoading) return <TournamentListSkeleton count={1} />;
-  if (!data?.length) return <EmptyState icon={<Radio size={24} color={colors.muted} />} title="No matches live right now" description="Check upcoming tournaments and grab a slot." />;
-  return (
-    <View style={{ gap: 16 }}>
-      {data.map((t) => (
-        <TournamentCard key={t.id} tournament={t} />
+    <View style={{ gap: 28 }}>
+      {groupByGame(data, games ?? []).map((g) => (
+        <UpcomingGameRow key={g.gameId} gameId={g.gameId} items={g.items} cardW={cardW} />
       ))}
     </View>
   );
 }
 
+function UpcomingGameRow({ gameId, items, cardW }: { gameId: string; items: Tournament[]; cardW: number }) {
+  const { fullName } = useGameLabel(gameId);
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+        <Txt size={18} weight="semibold" display accessibilityRole="header" style={{ flexShrink: 1 }}>
+          {fullName}
+        </Txt>
+        <Txt size={14} color="muted">
+          {items.length} tournament{items.length === 1 ? "" : "s"}
+        </Txt>
+      </View>
+      {items.length === 1 ? (
+        <TournamentCard tournament={items[0]} />
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={cardW + 12}
+          decelerationRate="fast"
+          accessibilityLabel={`Upcoming ${fullName} tournaments`}
+          style={{ marginHorizontal: -16 }}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}
+        >
+          {items.map((t) => (
+            <TournamentCard key={t.id} tournament={t} style={{ width: cardW }} />
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+/** Live tournaments, one section per game (the game added first on top). */
+export function LiveNow({ refreshKey }: { refreshKey: number }) {
+  const { data, initialLoading } = useApi(() => tournamentsApi.list(LIVE_FILTERS), `live:${refreshKey}`, { cacheKey: cacheKeys.tournaments(LIVE_FILTERS) });
+  if (initialLoading) return <TournamentListSkeleton count={1} />;
+  if (!data?.length) return <EmptyState icon={<Radio size={24} color={colors.muted} />} title="No matches live right now" description="Check upcoming tournaments and grab a slot." />;
+  return <TournamentsByGame tournaments={data} />;
+}
+
 /** Two-column game tiles (same tiles as the website's games grid). */
 export function GameSelector({ refreshKey }: { refreshKey: number }) {
   const { activeGames, loading } = useGames();
-  const counts = useApi(() => gamesApi.tournamentCounts(), `game-counts:${refreshKey}`);
+  const counts = useApi(() => gamesApi.tournamentCounts(), `game-counts:${refreshKey}`, { cacheKey: cacheKeys.gameCounts() });
 
   if (loading)
     return (
@@ -267,7 +292,7 @@ export function TrustSection() {
 }
 
 export function LatestNews({ refreshKey }: { refreshKey: number }) {
-  const { data, initialLoading } = useApi(() => postsApi.latest("news", 3), `latest-news:${refreshKey}`);
+  const { data, initialLoading } = useApi(() => postsApi.latest("news", 3), `latest-news:${refreshKey}`, { cacheKey: cacheKeys.latestPosts("news", 3) });
   if (initialLoading) return <PostCardSkeleton />;
   if (!data?.length) return <EmptyState icon={<Newspaper size={24} color={colors.muted} />} title="No news yet" />;
   return (

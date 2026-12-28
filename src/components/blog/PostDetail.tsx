@@ -7,6 +7,7 @@ import { formatDateIST } from "@/lib/format";
 import { postsIndex, webPath } from "@/lib/paths";
 import type { Post, PostType } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { colors, radius } from "@/theme";
 import { Screen } from "@/components/layout/Screen";
 import { Button } from "@/components/ui/Button";
@@ -34,7 +35,7 @@ function PostDetailSkeleton() {
 }
 
 function Related({ post, refreshKey }: { post: Pick<Post, "type" | "slug">; refreshKey: number }) {
-  const { data, initialLoading } = useApi(() => postsApi.related(post, 3), `related:${post.type}:${post.slug}:${refreshKey}`);
+  const { data, initialLoading } = useApi(() => postsApi.related(post, 3), `related:${post.type}:${post.slug}:${refreshKey}`, { cacheKey: cacheKeys.relatedPosts(post.type, post.slug, 3) });
   if (initialLoading)
     return (
       <View style={{ gap: 16 }}>
@@ -54,7 +55,7 @@ function Related({ post, refreshKey }: { post: Pick<Post, "type" | "slug">; refr
 
 export function PostDetail({ type, slug }: { type: PostType; slug: string }) {
   const [rk, setRk] = useState(0);
-  const { data: post, initialLoading, refetch } = useApi(() => postsApi.getBySlug(type, slug), `${type}:${slug}`);
+  const { data: post, initialLoading, refetch } = useApi(() => postsApi.getBySlug(type, slug), `${type}:${slug}`, { cacheKey: cacheKeys.post(type, slug) });
 
   if (initialLoading) return <PostDetailSkeleton />;
   if (!post) {

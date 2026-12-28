@@ -2,13 +2,14 @@ import { View } from "react-native";
 import { Users } from "lucide-react-native";
 import { tournamentsApi } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { colors, radius } from "@/theme";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { Txt } from "@/components/ui/Txt";
 
 export function RegisteredTeams({ tournamentId, refreshKey }: { tournamentId: string; refreshKey: number }) {
-  const { data, initialLoading } = useApi(() => tournamentsApi.getRegisteredTeams(tournamentId), `${tournamentId}:${refreshKey}`);
+  const { data, initialLoading } = useApi(() => tournamentsApi.getRegisteredTeams(tournamentId), `${tournamentId}:${refreshKey}`, { cacheKey: cacheKeys.teams(tournamentId) });
   if (initialLoading) return <SkeletonList count={4} height={44} gap={8} />;
   if (!data?.length) return <EmptyState icon={<Users size={24} color={colors.muted} />} title="No teams yet" description="Be the first to register." />;
   return (

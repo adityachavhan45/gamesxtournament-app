@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, FileText } from "lucide-react-native";
 import { postsApi } from "@/lib/api";
 import type { PostType } from "@/lib/types";
 import { useApi } from "@/hooks/useApi";
+import { cacheKeys } from "@/lib/api/cacheKeys";
 import { colors, radius } from "@/theme";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -30,9 +31,9 @@ export function PostsIndex({ type, refreshKey }: { type: PostType; refreshKey: n
   const category = params.category || undefined;
   const page = Math.max(1, Number(params.page) || 1);
 
-  const cats = useApi(() => postsApi.categories(type), `cats:${type}:${refreshKey}`);
-  const featured = useApi(() => postsApi.latest(type, 1), `featured:${type}:${refreshKey}`);
-  const list = useApi(() => postsApi.list({ type, category, page, pageSize: PAGE_SIZE }), `${type}:${category}:${page}:${refreshKey}`);
+  const cats = useApi(() => postsApi.categories(type), `cats:${type}:${refreshKey}`, { cacheKey: cacheKeys.postCategories(type) });
+  const featured = useApi(() => postsApi.latest(type, 1), `featured:${type}:${refreshKey}`, { cacheKey: cacheKeys.latestPosts(type, 1) });
+  const list = useApi(() => postsApi.list({ type, category, page, pageSize: PAGE_SIZE }), `${type}:${category}:${page}:${refreshKey}`, { cacheKey: cacheKeys.postList(type, category, page, PAGE_SIZE) });
 
   const showFeatured = page === 1 && !category && !!featured.data?.[0];
   const featuredId = showFeatured ? featured.data![0].id : null;
