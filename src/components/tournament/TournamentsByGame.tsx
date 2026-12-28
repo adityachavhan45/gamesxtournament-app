@@ -1,4 +1,4 @@
-import { View, type StyleProp, type ViewStyle } from "react-native";
+import { ScrollView, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
 import { useGames } from "@/hooks/useGames";
 import type { Game, Tournament } from "@/lib/types";
 import { Txt } from "@/components/ui/Txt";
@@ -29,7 +29,8 @@ export function groupByGame(tournaments: Tournament[], games: Game[]): GameGroup
     .sort((a, b) => (rank.get(a.gameId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.gameId) ?? Number.MAX_SAFE_INTEGER) || a.gameId.localeCompare(b.gameId));
 }
 
-function GameRow({ gameId, items }: GameGroup) {
+/** One game: its name, then its tournaments in a row you swipe left/right (a single one fills the width). */
+export function GameTournamentRow({ gameId, items, cardW, label }: GameGroup & { cardW: number; label?: string }) {
   const { fullName } = useGameLabel(gameId);
   return (
     <View style={{ gap: 12 }}>
@@ -41,23 +42,42 @@ function GameRow({ gameId, items }: GameGroup) {
           {items.length} tournament{items.length === 1 ? "" : "s"}
         </Txt>
       </View>
-      <View style={{ gap: 16 }}>
-        {items.map((t) => (
-          <TournamentCard key={t.id} tournament={t} />
-        ))}
-      </View>
+      {items.length === 1 ? (
+        <TournamentCard tournament={items[0]} />
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={cardW + 12}
+          decelerationRate="fast"
+          accessibilityLabel={`${label ? `${label} ` : ""}${fullName} tournaments`}
+          style={{ marginHorizontal: -16 }}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}
+        >
+          {items.map((t) => (
+            <TournamentCard key={t.id} tournament={t} style={{ width: cardW }} />
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
 
-/** Tournaments in one section per game (the game added first on top). */
-export function TournamentsByGame({ tournaments, style }: { tournaments: Tournament[]; style?: StyleProp<ViewStyle> }) {
+/** Card width in a swipe row: most of the screen, so the next card peeks in (screens use 16px side padding). */
+export function useRowCardWidth() {
+  const { width } = useWindowDimensions();
+  return Math.round((width - 32) * 0.88);
+}
+
+/** Tournaments in one swipe row per game (the game added first on top), so every game is visible without scrolling far. */
+export function TournamentsByGame({ tournaments, style, label }: { tournaments: Tournament[]; style?: StyleProp<ViewStyle>; label?: string }) {
   const { games } = useGames();
+  const cardW = useRowCardWidth();
   const groups = groupByGame(tournaments, games ?? []);
   return (
     <View style={[{ gap: 28 }, style]}>
       {groups.map((g) => (
-        <GameRow key={g.gameId} gameId={g.gameId} items={g.items} />
+        <GameTournamentRow key={g.gameId} gameId={g.gameId} items={g.items} cardW={cardW} label={label} />
       ))}
     </View>
   );

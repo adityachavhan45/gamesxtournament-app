@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowRight, ArrowUpRight, CalendarClock, FileCheck2, Gamepad2, Headset, Lock, Newspaper, Radio, Scale, ShieldCheck, Wallet } from "lucide-react-native";
@@ -16,10 +16,8 @@ import { Photo } from "@/components/ui/Photo";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Txt } from "@/components/ui/Txt";
 import { PostCard, PostCardSkeleton } from "@/components/blog/PostCard";
-import { TournamentCard, TournamentCardSkeleton, TournamentListSkeleton } from "@/components/tournament/TournamentCard";
-import { groupByGame, TournamentsByGame } from "@/components/tournament/TournamentsByGame";
-import { useGameLabel } from "@/components/tournament/GameBadge";
-import type { Tournament } from "@/lib/types";
+import { TournamentCardSkeleton, TournamentListSkeleton } from "@/components/tournament/TournamentCard";
+import { TournamentsByGame, useRowCardWidth } from "@/components/tournament/TournamentsByGame";
 
 const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -69,10 +67,8 @@ export function StatsStrip({ refreshKey }: { refreshKey: number }) {
 
 /** Upcoming tournaments: one swipeable row per game (the game added first on top). */
 export function UpcomingCarousel({ refreshKey }: { refreshKey: number }) {
-  const { width } = useWindowDimensions();
   const { data, initialLoading } = useApi(() => tournamentsApi.list(UPCOMING_FILTERS), `upcoming:${refreshKey}`, { cacheKey: cacheKeys.tournaments(UPCOMING_FILTERS) });
-  const { games } = useGames();
-  const cardW = Math.round((width - 32) * 0.88);
+  const cardW = useRowCardWidth();
 
   if (initialLoading)
     return (
@@ -81,47 +77,7 @@ export function UpcomingCarousel({ refreshKey }: { refreshKey: number }) {
       </View>
     );
   if (!data?.length) return <EmptyState icon={<CalendarClock size={24} color={colors.muted} />} title="No upcoming tournaments" description="New lobbies are added every day. Check back soon." />;
-
-  return (
-    <View style={{ gap: 28 }}>
-      {groupByGame(data, games ?? []).map((g) => (
-        <UpcomingGameRow key={g.gameId} gameId={g.gameId} items={g.items} cardW={cardW} />
-      ))}
-    </View>
-  );
-}
-
-function UpcomingGameRow({ gameId, items, cardW }: { gameId: string; items: Tournament[]; cardW: number }) {
-  const { fullName } = useGameLabel(gameId);
-  return (
-    <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-        <Txt size={18} weight="semibold" display accessibilityRole="header" style={{ flexShrink: 1 }}>
-          {fullName}
-        </Txt>
-        <Txt size={14} color="muted">
-          {items.length} tournament{items.length === 1 ? "" : "s"}
-        </Txt>
-      </View>
-      {items.length === 1 ? (
-        <TournamentCard tournament={items[0]} />
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={cardW + 12}
-          decelerationRate="fast"
-          accessibilityLabel={`Upcoming ${fullName} tournaments`}
-          style={{ marginHorizontal: -16 }}
-          contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}
-        >
-          {items.map((t) => (
-            <TournamentCard key={t.id} tournament={t} style={{ width: cardW }} />
-          ))}
-        </ScrollView>
-      )}
-    </View>
-  );
+  return <TournamentsByGame tournaments={data} label="Upcoming" />;
 }
 
 /** Live tournaments, one section per game (the game added first on top). */
