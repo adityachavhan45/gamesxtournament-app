@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
+import { Linking, Pressable, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import { router, type Href } from "expo-router";
 import { ChevronDown } from "lucide-react-native";
 import { IMAGES } from "@/lib/images";
@@ -7,7 +7,7 @@ import { alpha, colors, fonts, radius } from "@/theme";
 import { PageHero } from "@/components/layout/PageHero";
 import { Txt } from "@/components/ui/Txt";
 
-export const LAST_UPDATED = "9 December 2026";
+export const LAST_UPDATED = "29 December 2026";
 
 export interface LegalSection {
   id: string;
@@ -60,20 +60,23 @@ export function Edit({ children }: { children: ReactNode }) {
   return <Text style={{ color: colors.warning, backgroundColor: alpha(colors.warning, 0.2) }}>[EDIT: {children}]</Text>;
 }
 
+const SUPPORT_EMAIL = "gamesxtournaments@gmail.com";
+
+/** The support email; tapping it opens the phone's mail app. */
+function MailLink() {
+  return (
+    <Text accessibilityRole="link" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} style={{ color: colors.primary, textDecorationLine: "underline" }}>
+      {SUPPORT_EMAIL}
+    </Text>
+  );
+}
+
 export function CompanyDetails() {
   return (
     <UL>
+      <LI>Platform: GamesX Tournaments</LI>
       <LI>
-        Company: <Edit>Registered company name</Edit>
-      </LI>
-      <LI>
-        Registered address: <Edit>Full registered address, City, State, PIN</Edit>
-      </LI>
-      <LI>
-        GSTIN: <Edit>GST number</Edit>
-      </LI>
-      <LI>
-        Email: <Edit>support email</Edit>
+        Email: <MailLink />
       </LI>
     </UL>
   );
@@ -83,13 +86,7 @@ export function GrievanceOfficer() {
   return (
     <UL>
       <LI>
-        Name: <Edit>Grievance Officer name</Edit>
-      </LI>
-      <LI>
-        Email: <Edit>grievance email</Edit>
-      </LI>
-      <LI>
-        Address: <Edit>Postal address</Edit>
+        Email: <MailLink />
       </LI>
       <LI>Working hours: Monday–Friday, 10:00 AM – 6:00 PM IST</LI>
     </UL>

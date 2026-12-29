@@ -5,7 +5,7 @@ import { IMAGES } from "@/lib/images";
 import { colors, radius } from "@/theme";
 import { PageHero } from "@/components/layout/PageHero";
 import { Container, Screen } from "@/components/layout/Screen";
-import { Edit, P } from "@/components/legal/LegalText";
+import { P } from "@/components/legal/LegalText";
 import { Button } from "@/components/ui/Button";
 import { Photo } from "@/components/ui/Photo";
 import { Txt } from "@/components/ui/Txt";
@@ -31,7 +31,7 @@ export default function AboutScreen() {
             GamesX Tournaments is an Indian esports platform that hosts daily tournaments across mobile and PC games: BGMI, Free Fire MAX, COD Mobile, Valorant, Clash Royale, eFootball and more, with new titles added regularly. We handle registrations, room details, scoring and payouts so players can focus on the game.
           </P>
           <P>
-            GamesX Tournaments is operated by <Edit>Registered company name</Edit>, <Edit>city, state</Edit>. Participation is open to Indian residents aged 18 and above.
+            Participation is open to Indian residents aged 18 and above.
           </P>
         </View>
         <Photo image={IMAGES.stadium} style={{ marginTop: 24, width: "100%", aspectRatio: 16 / 9, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border }} />
