@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
+import { File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
+import { Asset, requestPermissionsAsync } from "expo-media-library";
 import { Check, Copy, Download, ExternalLink } from "lucide-react-native";
 import { walletApi, type WalletState } from "@/lib/api";
 import { formatINR } from "@/lib/format";
@@ -17,8 +19,31 @@ function upiLink(upi: { id: string; name: string }, amount: number) {
   return `upi://pay?pa=${encodeURIComponent(upi.id)}&pn=${encodeURIComponent(upi.name)}&am=${amount}.00&cu=INR&tn=${encodeURIComponent("GamesX wallet")}`;
 }
 
-/** Same image as a file download, so the player can open it in their UPI app from the gallery. */
-const downloadUrl = (image: string) => image.replace("/image/upload/", "/image/upload/fl_attachment/");
+/** File extension of the QR image (Cloudinary URLs end in it), so the gallery knows its type. */
+function imageExt(url: string) {
+  const m = /\.(png|jpe?g|webp)(?:[?#]|$)/i.exec(url);
+  return m ? m[1].toLowerCase() : "jpg";
+}
+
+/**
+ * Downloads the QR from Cloudinary straight into the phone's gallery (no browser), so the player can open it
+ * in their UPI app. The download passes through a temporary cache file, which is deleted afterwards.
+ */
+async function saveToGallery(url: string) {
+  const { granted } = await requestPermissionsAsync(true, ["photo"]);
+  if (!granted) return "denied" as const;
+  const file = await File.downloadFileAsync(url, new File(Paths.cache, `gamesx-qr-${Date.now()}.${imageExt(url)}`), { idempotent: true });
+  try {
+    await Asset.create(file.uri);
+  } finally {
+    try {
+      file.delete();
+    } catch {
+      /* the OS clears the cache anyway */
+    }
+  }
+  return "saved" as const;
+}
 
 /** The amounts players can add by QR, as set by the admins. */
 export function QrAmounts({ qrs, onPick }: { qrs: PaymentQr[]; onPick: (qr: PaymentQr) => void }) {
@@ -40,6 +65,7 @@ export function UpiPay({ upi, amount, qr, onSent, onBack }: { upi: { id: string;
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   async function openApp() {
     try {
@@ -50,10 +76,15 @@ export function UpiPay({ upi, amount, qr, onSent, onBack }: { upi: { id: string;
   }
 
   async function saveQr(image: string) {
+    setSaving(true);
     try {
-      await Linking.openURL(downloadUrl(image));
+      const result = await saveToGallery(image);
+      if (result === "saved") toast.success("QR saved to your gallery", "Open it from your UPI app's scanner to pay.");
+      else toast.error("Allow photo access to save the QR", "Or take a screenshot instead.");
     } catch {
-      toast.error("Couldn't save the QR", "Take a screenshot instead.");
+      toast.error("Couldn't save the QR", "Check your internet, or take a screenshot instead.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -90,7 +121,7 @@ export function UpiPay({ upi, amount, qr, onSent, onBack }: { upi: { id: string;
               accessibilityLabel={`Payment QR for ${formatINR(amount)}`}
               style={{ alignSelf: "center", width: "100%", maxWidth: 280, aspectRatio: 1, borderRadius: radius.md, backgroundColor: "#ffffff" }}
             />
-            <Button variant="secondary" onPress={() => saveQr(qr.image)} icon={<Download size={16} color={colors.fg} />} fullWidth>
+            <Button variant="secondary" onPress={() => saveQr(qr.image)} loading={saving} icon={<Download size={16} color={colors.fg} />} fullWidth>
               Save QR
             </Button>
           </>

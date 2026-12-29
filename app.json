@@ -45,6 +45,14 @@
             "useLegacyPackaging": true
           }
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow gamexXtournament to save payment QR codes to your photos.",
+          "savePhotosPermission": "Allow gamexXtournament to save payment QR codes to your photos.",
+          "granularPermissions": ["photo"]
+        }
       ]
     ],
     "experiments": {
